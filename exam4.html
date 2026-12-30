@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>امتحان CS101 الشامل</title>
+<style>
+  :root{--navy:#12295a;--blue:#1f5fbf;--bg:#f3f6fb;--ok:#1b7f3b;--bad:#b3261e;--line:#d5deec}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:#1b2330;line-height:1.7}
+  header{background:var(--navy);color:#fff;padding:16px 20px;text-align:center}
+  header h1{margin:0;font-size:24px}
+  header p{margin:2px 0 0;color:#ffe66b;font-size:14px}
+  main{max-width:820px;margin:0 auto;padding:18px 14px 60px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  label{display:block;font-weight:600;margin:10px 0 4px}
+  input[type=text]{width:100%;padding:10px 12px;border:1px solid #b9c6dc;border-radius:8px;font-size:16px}
+  button{font-family:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 26px;font-size:17px;font-weight:700;background:var(--blue);color:#fff}
+  button:hover{filter:brightness(1.08)}
+  .info{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+  .chip{background:#eaf1fc;border-radius:20px;padding:4px 14px;font-size:14px;color:#17407f}
+  .bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid var(--blue);display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-weight:700}
+  #timer{font-size:22px;color:var(--blue);direction:ltr;font-variant-numeric:tabular-nums}
+  #timer.low{color:var(--bad)}
+  .q h3{margin:0 0 8px;font-size:17px;direction:ltr;text-align:left}
+  .q .num{color:var(--blue)}
+  .opt{display:flex;align-items:center;gap:10px;direction:ltr;text-align:left;padding:8px 12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer}
+  .opt:hover{background:#f1f6ff}
+  .opt input{width:18px;height:18px;flex:none}
+  .opt.right{background:#e6f5ea;border-color:var(--ok)}
+  .opt.wrong{background:#fdeceb;border-color:var(--bad)}
+  .result{text-align:center}
+  .score{font-size:56px;font-weight:800;color:var(--blue);direction:ltr;margin:6px 0}
+  .pct{font-size:20px;margin-bottom:6px}
+  .note{background:#fff7dc;border-right:5px solid #e0a800;padding:8px 12px;border-radius:6px;margin-top:14px;text-align:right}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><p>Introduction to Computers – Lectures 1–7</p></header>
+
+<main>
+  <!-- شاشة البداية -->
+  <section id="start" class="card">
+    <h2 style="margin-top:0">بيانات الطالب</h2>
+    <label for="sname">الاسم الكامل</label>
+    <input id="sname" type="text" autocomplete="name">
+    <label for="sid">رقم الجلوس / الكود</label>
+    <input id="sid" type="text" inputmode="numeric">
+    <div class="info" id="info"></div>
+    <p style="margin:10px 0">بمجرد الضغط على "ابدأ الامتحان" يبدأ العد التنازلي ولا يمكن إيقافه. عند انتهاء الوقت يتم التسليم تلقائيًا.</p>
+    <button id="startBtn">ابدأ الامتحان</button>
+    <p id="err" style="color:var(--bad);font-weight:600"></p>
+  </section>
+
+  <!-- شاشة الامتحان -->
+  <section id="exam" class="hidden">
+    <div class="bar"><span id="progress"></span><span id="timer">00:00</span></div>
+    <div id="qs"></div>
+    <div class="card" style="text-align:center"><button id="submitBtn">تسليم الامتحان</button></div>
+  </section>
+
+  <!-- شاشة النتيجة -->
+  <section id="resultBox" class="hidden">
+    <div class="card result">
+      <h2 id="who" style="margin:0"></h2>
+      <div class="score" id="score"></div>
+      <div class="pct" id="pct"></div>
+      <div id="grade" style="font-size:28px;font-weight:800"></div>
+      <p id="word" style="font-size:18px;margin:4px 0"></p>
+      <p id="sendStatus" role="status" style="font-weight:700"></p>
+      <button id="retryBtn" class="hidden">إعادة إرسال الدرجة</button>
+      <div class="note">صوّر هذه الشاشة واحتفظ بها لإثبات درجتك.</div>
+    </div>
+    <div id="review"></div>
+  </section>
+</main>
+
+<script>
+/* ===== إعدادات الامتحان (عدّلها كما تريد) ===== */
+const CONFIG = {
+  title: "امتحان CS101 الشامل",
+  durationMin: 60,        // مدة الامتحان بالدقائق
+  shuffleQuestions: true, // خلط ترتيب الأسئلة لكل طالب
+  shuffleOptions: true,   // خلط ترتيب الاختيارات
+  showReview: true        // true = تظهر الإجابات الصحيحة بعد التسليم
+};
+
+/* ===== الأسئلة: a = رقم الإجابة الصحيحة (يبدأ من 0) ===== */
+const QUESTIONS = [
+ {
+  "q": "Which type of computer is the most powerful?",
+  "o": [
+   "Personal Computer",
+   "Mini Computer",
+   "Supercomputer",
+   "Analog Computer"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which of the following best describes a computer?",
+  "o": [
+   "A machine used only for games",
+   "A device that only stores data",
+   "A machine that prints documents",
+   "A machine that processes data into information"
+  ],
+  "a": 3
+ },
+ {
+  "q": "Which computer is used in banks and large companies?",
+  "o": [
+   "Mini Computer",
+   "Personal Computer",
+   "Analog Computer",
+   "Mainframe Computer"
+  ],
+  "a": 3
+ },
+ {
+  "q": "Which storage device usually has the largest capacity?",
+  "o": [
+   "CD",
+   "DVD",
+   "USB Flash Drive",
+   "Hard Disk Drive"
+  ],
+  "a": 3
+ },
+ {
+  "q": "What is the main function of RAM?",
+  "o": [
+   "Temporary storage for running programs",
+   "Permanent storage of files",
+   "Printing documents",
+   "Connecting to the internet"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which device is used to scan pictures and documents into a computer?",
+  "o": [
+   "Printer",
+   "Monitor",
+   "Scanner",
+   "Speaker"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which of the following is NOT an output device?",
+  "o": [
+   "Monitor",
+   "Printer",
+   "Scanner",
+   "Speaker"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which one stores data permanently?",
+  "o": [
+   "RAM",
+   "Cache Memory",
+   "Hard Disk",
+   "Register"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which company developed Windows operating system?",
+  "o": [
+   "Apple",
+   "Microsoft",
+   "Google",
+   "IBM"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which generation of computers used vacuum tubes?",
+  "o": [
+   "Second Generation",
+   "First Generation",
+   "Third Generation",
+   "Fourth Generation"
+  ],
+  "a": 1
+ },
+ {
+  "q": "What are the three stages of the IPO cycle?",
+  "o": [
+   "Input, Printing, Output",
+   "Input, Processing, Output",
+   "Internet, Power, Output",
+   "Install, Process, Open"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which of the following is a component of a computer system?",
+  "o": [
+   "Hardware, Software, Data, Users",
+   "Only Monitor and Mouse",
+   "Only Internet and Cables",
+   "Only Printer and Scanner"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which part can you physically touch and see?",
+  "o": [
+   "Software",
+   "Hardware",
+   "Web Browser",
+   "Operating System"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which of the following is an example of software?",
+  "o": [
+   "Keyboard",
+   "Monitor",
+   "Microsoft Word",
+   "Hard Disk"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which one is an input device?",
+  "o": [
+   "Monitor",
+   "Keyboard",
+   "Printer",
+   "Speaker"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which component is called the 'Brain of the Computer'?",
+  "o": [
+   "RAM",
+   "CPU",
+   "Motherboard",
+   "Power Supply"
+  ],
+  "a": 1
+ },
+ {
+  "q": "What unit is used to measure CPU clock speed?",
+  "o": [
+   "Gigabytes (GB)",
+   "Gigahertz (GHz)",
+   "Megabytes (MB)",
+   "Kilobytes (KB)"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which unit inside the CPU does math and logic operations?",
+  "o": [
+   "ALU",
+   "RAM",
+   "ROM",
+   "SSD"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which storage drive has NO moving parts and is faster?",
+  "o": [
+   "HDD",
+   "SSD",
+   "CD",
+   "Floppy Disk"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which main board connects all computer parts together?",
+  "o": [
+   "Graphics Card",
+   "Motherboard",
+   "Cooling Fan",
+   "Keyboard"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which software manages hardware and runs applications?",
+  "o": [
+   "Operating System",
+   "Word Processor",
+   "Web Browser",
+   "Media Player"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which software lets the OS talk to a printer?",
+  "o": [
+   "Device Driver",
+   "Spreadsheet",
+   "Web Browser",
+   "Antivirus"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which of the following is firmware stored in ROM?",
+  "o": [
+   "BIOS",
+   "Excel",
+   "Chrome",
+   "Photoshop"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Antivirus and backup tools belong to which software type?",
+  "o": [
+   "Utility Software",
+   "Browser Software",
+   "Gaming Software",
+   "Spreadsheet Software"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Open-source software means its source code is:",
+  "o": [
+   "Hidden",
+   "Locked",
+   "Publicly available",
+   "Deleted"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Which technology was used in Second Generation computers?",
+  "o": [
+   "Vacuum Tubes",
+   "Transistors",
+   "Microprocessors",
+   "Artificial Intelligence"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Integrated Circuits (ICs) were used in which generation?",
+  "o": [
+   "First Generation",
+   "Second Generation",
+   "Third Generation",
+   "Fifth Generation"
+  ],
+  "a": 2
+ },
+ {
+  "q": "Microprocessors started in which computer generation?",
+  "o": [
+   "First Generation",
+   "Second Generation",
+   "Third Generation",
+   "Fourth Generation"
+  ],
+  "a": 3
+ },
+ {
+  "q": "The Fifth Generation of computers focuses mainly on:",
+  "o": [
+   "Vacuum Tubes",
+   "Artificial Intelligence",
+   "Floppy Disks",
+   "Typewriters"
+  ],
+  "a": 1
+ },
+ {
+  "q": "A small computer chip inside a washing machine or car is an:",
+  "o": [
+   "Embedded Computer",
+   "Supercomputer",
+   "Mainframe",
+   "Workstation"
+  ],
+  "a": 0
+ },
+ {
+  "q": "What does a computer virus need in order to live and spread?",
+  "o": [
+   "A host file",
+   "A new monitor",
+   "A faster mouse",
+   "A printer cable"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which malware spreads over networks on its own without a host?",
+  "o": [
+   "Worm",
+   "Macro Virus",
+   "Boot Virus",
+   "Antivirus"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which malware looks like a useful program and does NOT copy itself?",
+  "o": [
+   "Trojan Horse",
+   "Worm",
+   "File Virus",
+   "Script Virus"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which software protects your computer from viruses?",
+  "o": [
+   "Antivirus",
+   "Spreadsheet",
+   "Web Browser",
+   "Media Player"
+  ],
+  "a": 0
+ },
+ {
+  "q": "What does 'Quarantine' do in an antivirus program?",
+  "o": [
+   "Isolates suspicious files",
+   "Deletes the OS",
+   "Formats the hard disk",
+   "Shares files online"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which network connects personal devices nearby using Bluetooth?",
+  "o": [
+   "PAN",
+   "LAN",
+   "MAN",
+   "WAN"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which network covers a single building, home, or campus lab?",
+  "o": [
+   "PAN",
+   "LAN",
+   "MAN",
+   "WAN"
+  ],
+  "a": 1
+ },
+ {
+  "q": "What is the largest Wide Area Network (WAN) in the world?",
+  "o": [
+   "Bluetooth",
+   "The Internet",
+   "A campus lab",
+   "A home Wi-Fi"
+  ],
+  "a": 1
+ },
+ {
+  "q": "Which network topology connects all devices to a central switch?",
+  "o": [
+   "Star",
+   "Ring",
+   "Bus",
+   "Mesh"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which system translates website names into IP addresses?",
+  "o": [
+   "DNS",
+   "RAM",
+   "USB",
+   "BIOS"
+  ],
+  "a": 0
+ },
+ {
+  "q": "What is the base of the Binary number system?",
+  "o": [
+   "2",
+   "8",
+   "10",
+   "16"
+  ],
+  "a": 0
+ },
+ {
+  "q": "Which digits are used in the Binary number system?",
+  "o": [
+   "0 and 1",
+   "0 to 7",
+   "0 to 9",
+   "0 to 9 and A to F"
+  ],
+  "a": 0
+ },
+ {
+  "q": "What is the base of the Octal number system?",
+  "o": [
+   "2",
+   "8",
+   "10",
+   "16"
+  ],
+  "a": 1
+ },
+ {
+  "q": "In Hexadecimal (Base 16), what decimal value does the letter A represent?",
+  "o": [
+   "10",
+   "11",
+   "12",
+   "15"
+  ],
+  "a": 0
+ },
+ {
+  "q": "What is the decimal value of the binary number (101)<sub>2</sub>?",
+  "o": [
+   "3",
+   "4",
+   "5",
+   "6"
+  ],
+  "a": 2
+ }
+];
+
+/* ===== رابط تسجيل الدرجات في جدول جوجل ===== */
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbzm7YLlxIPpAsZ5ZNJgTkZTgHHVaKiRrhAwW7WMIvmqU-rreb1GlUd_HxsayXO61X4/exec";
+
+async function sendScore(data){
+  const st = $("sendStatus");
+  $("retryBtn").classList.add("hidden");
+  st.style.color = "";
+  st.textContent = "جارٍ إرسال الدرجة للمعلم... لا تغلق الصفحة.";
+  try {
+    const res = await fetch(SHEET_URL, {method:"POST", body:JSON.stringify(data)});
+    if ((await res.text()).trim() !== "ok") throw new Error();
+    st.style.color = "var(--ok)";
+    st.textContent = "تم إرسال درجتك للمعلم ✓";
+  } catch (e) {
+    st.style.color = "var(--bad)";
+    st.textContent = "لم يتأكد إرسال الدرجة. تأكد من الإنترنت ثم أعد الإرسال.";
+    $("retryBtn").classList.remove("hidden");
+    $("retryBtn").onclick = () => sendScore(data);
+  }
+}
+
+/* ===== الكود ===== */
+const $ = id => document.getElementById(id);
+const shuffle = arr => { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+let paper = [], endTime = 0, tick = null, finished = false, student = {};
+
+$("title").textContent = CONFIG.title;
+document.title = CONFIG.title;
+$("info").innerHTML = `<span class="chip">عدد الأسئلة: ${QUESTIONS.length}</span><span class="chip">المدة: ${CONFIG.durationMin} دقيقة</span><span class="chip">درجة كل سؤال: 1</span>`;
+
+$("startBtn").onclick = () => {
+  const n = $("sname").value.trim(), id = $("sid").value.trim();
+  if (n.length < 3 || !id) { $("err").textContent = "من فضلك اكتب الاسم ورقم الجلوس."; return; }
+  student = {n, id};
+  const base = QUESTIONS.map(x => ({
+    q: x.q,
+    o: (CONFIG.shuffleOptions ? shuffle(x.o.map((t,i)=>({t,c:i===x.a}))) : x.o.map((t,i)=>({t,c:i===x.a})))
+  }));
+  paper = CONFIG.shuffleQuestions ? shuffle(base) : base;
+  render();
+  $("start").classList.add("hidden");
+  $("exam").classList.remove("hidden");
+  window.scrollTo(0,0);
+  endTime = Date.now() + CONFIG.durationMin*60000;
+  tick = setInterval(update, 250); update();
+  window.onbeforeunload = e => { if(!finished){ e.preventDefault(); e.returnValue=""; } };
+};
+
+function render(){
+  $("qs").innerHTML = paper.map((p,qi)=>`
+    <div class="card q" id="q${qi}">
+      <h3><span class="num">${qi+1}.</span> ${p.q}</h3>
+      ${p.o.map((op,oi)=>`<label class="opt"><input type="radio" name="q${qi}" value="${oi}"><span>${String.fromCharCode(65+oi)}) ${op.t}</span></label>`).join("")}
+    </div>`).join("");
+  document.querySelectorAll("#qs input").forEach(i => i.onchange = progress);
+  progress();
+}
+function answered(){ return paper.filter((_,qi)=>document.querySelector(`input[name=q${qi}]:checked`)).length; }
+function progress(){ $("progress").textContent = `تمت الإجابة على ${answered()} من ${paper.length}`; }
+function update(){
+  const left = Math.max(0, endTime - Date.now());
+  const s = Math.ceil(left/1000), m = Math.floor(s/60);
+  $("timer").textContent = String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  $("timer").classList.toggle("low", s <= 60);
+  if (left <= 0) finish(true);
+}
+$("submitBtn").onclick = () => {
+  const rest = paper.length - answered();
+  if (rest > 0 && !confirm(`باقي ${rest} سؤال بدون إجابة. هل تريد التسليم؟`)) return;
+  finish(false);
+};
+function finish(auto){
+  if (finished) return; finished = true; clearInterval(tick); window.onbeforeunload = null;
+  let score = 0;
+  paper.forEach((p,qi)=>{
+    const sel = document.querySelector(`input[name=q${qi}]:checked`);
+    p.chosen = sel ? +sel.value : -1;
+    if (sel && p.o[p.chosen].c) score++;
+  });
+  const pct = Math.round(score/paper.length*100);
+  $("who").textContent = `${student.n} – ${student.id}`;
+  $("score").textContent = `${score} / ${paper.length}`;
+  $("pct").textContent = `النسبة: ${pct}%` + (auto ? " (انتهى الوقت وتم التسليم تلقائيًا)" : "");
+  if (CONFIG.showReview){
+    const blank = paper.filter(p=>p.chosen<0).length;
+    $("pct").textContent += ` | خطأ: ${paper.length-score-blank} | بدون إجابة: ${blank}`;
+    $("review").innerHTML = `<h2>مراجعة إجاباتك</h2>` + paper.map((p,qi)=>{
+      const ok = p.chosen>=0 && p.o[p.chosen].c;
+      const state = ok ? "✓ إجابتك صحيحة" : (p.chosen<0 ? "لم تجب على هذا السؤال" : "✗ إجابتك خطأ");
+      return `<div class="card q"><h3><span class="num">${qi+1}.</span> ${p.q}</h3>
+      <p style="margin:0;font-weight:700;color:var(${ok?"--ok":"--bad"})">${state}</p>
+      ${p.o.map((op,oi)=>`<div class="opt ${op.c?"right":(oi===p.chosen?"wrong":"")}">${String.fromCharCode(65+oi)}) ${op.t}${oi===p.chosen?" (إجابتك)":""}${op.c?" ✓ الصحيحة":""}</div>`).join("")}</div>`;
+    }).join("");
+  }
+  $("exam").classList.add("hidden");
+  $("resultBox").classList.remove("hidden");
+  window.scrollTo(0,0);
+  const [grade, word, color] =
+    pct >= 90 ? ["ممتاز 🏆", "أداء رائع! أنت متمكن جدًا من المادة، استمر على هذا المستوى.", "--ok"] :
+    pct >= 80 ? ["جيد جدًا 🌟", "أحسنت! فاضلك خطوة صغيرة وتوصل للامتياز.", "--ok"] :
+    pct >= 65 ? ["جيد 👍", "مستواك كويس، راجع أخطاءك وهتبقى أحسن بكتير.", "--blue"] :
+    pct >= 50 ? ["مقبول", "نجحت، لكن محتاج مراجعة أكتر. ركّز على الأسئلة اللي غلطت فيها.", "--blue"] :
+    ["يحتاج إلى مراجعة", "ولا يهمك، راجع المحاضرات والإجابات الصحيحة وحاول تاني، وأنت تقدر.", "--bad"];
+  $("grade").textContent = "تقديرك: " + grade;
+  $("grade").style.color = `var(${color})`;
+  $("word").textContent = word;
+  sendScore({name: student.n + " (CS101 - 45 سؤال)", id: student.id, score: score, total: paper.length});
+}
+</script>
+</body>
+</html>
