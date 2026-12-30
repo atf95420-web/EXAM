@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>امتحان CS101 - Midterm</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#eef1f8;color:#1c2333;line-height:1.6}
+.wrap{max-width:720px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px #0000000f}
+h1{font-size:1.35rem;margin:0 0 8px;text-align:center}
+.center{text-align:center}
+input[type=text]{width:100%;padding:12px;font-size:1rem;border:1px solid #c7cee0;border-radius:10px;margin:10px 0}
+button{background:#3450d1;color:#fff;border:0;border-radius:10px;padding:13px 24px;font-size:1rem;cursor:pointer;width:100%;font-family:inherit}
+#bar{position:sticky;top:0;background:#1c2333;color:#fff;display:flex;justify-content:space-between;padding:10px 16px;z-index:5;font-weight:bold}
+#bar.low{background:#c0392b}
+.q{direction:ltr;text-align:left}
+.q h3{font-size:1rem;margin:0 0 10px}
+label{display:block;border:1px solid #d5dbea;border-radius:10px;padding:10px 12px;margin:6px 0;cursor:pointer}
+label:has(input:checked){border-color:#3450d1;background:#e8ecff}
+label.right{border-color:#1e8e4e;background:#e3f6ea}
+label.wrong{border-color:#c0392b;background:#fdeae8}
+.note{direction:rtl;text-align:right;font-weight:bold;margin-top:8px}
+.ok{color:#1e8e4e}.no{color:#c0392b}
+.score{font-size:2.4rem;font-weight:bold;margin:6px 0}
+.hide{display:none}
+</style>
+</head>
+<body>
+
+<div id="bar" class="hide"><span id="count"></span><span id="time" dir="ltr"></span></div>
+
+<div class="wrap">
+  <div id="start" class="card center">
+    <h1>Introduction to Computers<br>Midterm Exam</h1>
+    <p>20 سؤال اختياري • المدة 20 دقيقة<br>الامتحان بيتسلم لوحده لما الوقت يخلص.</p>
+    <input type="text" id="name" placeholder="اكتب اسمك">
+    <button id="go">ابدأ الامتحان</button>
+  </div>
+
+  <div id="result" class="card center hide"></div>
+  <form id="exam" class="hide"></form>
+  <button id="send" class="hide">تسليم الامتحان</button>
+  <button id="again" class="hide">إعادة الامتحان</button>
+</div>
+
+<script>
+// [السؤال, A, B, C, D, رقم الإجابة الصح 0-3]
+const Q=[
+["Primary technology in First Generation?","Transistors","Vacuum Tubes","Microprocessors","Integrated Circuits",1],
+["ENIAC is an example of which generation?","Second Generation","First Generation","Third Generation","Fourth Generation",1],
+["Which generation used Transistors?","First","Third","Second","Fourth",2],
+["FORTRAN was used for?","Business & Banking","Scientific Calculations","Web Browsing","Graphic Design",1],
+["COBOL was used for?","Scientific Calculations","Business & Banking","Games","Robotics",1],
+["Which generation introduced ICs?","First","Second","Third","Fourth",2],
+["Microprocessor put whole CPU on one chip in?","Second","Third","Fourth","Fifth",2],
+["Which generation focuses on AI?","Third","Fourth","Fifth","Second",2],
+["Who is Father of Computing?","Alan Turing","Charles Babbage","Bill Gates","John Neumann",1],
+["Babbage Analytical Engine had?","Internet","Processing, Memory, I/O","Microprocessor","Cloud Computing",1],
+["Best for global climate simulations?","Mainframe","Supercomputer","Embedded System","Personal Computer",1],
+["Bank processes millions of ATM transactions?","Supercomputer","Workstation","Mainframe","Embedded System",2],
+["Smart washing machine uses?","Supercomputer","Mainframe","Embedded System","Server",2],
+["Used for 3D Animation and CAD?","Personal Computer","Workstation","Embedded System","Mainframe",1],
+["Which server hosts websites?","File Server","Database Server","Web Server","Application Server",2],
+["Processes continuous variables like temp?","Digital","Hybrid","Analog","Supercomputer",2],
+["Processes discrete binary digits 0s and 1s?","Analog","Digital","Hybrid","Embedded",1],
+["ICU heart monitor is an example of?","Analog","Digital","Hybrid","Mainframe",2],
+["What was the Abacus?","First mechanical calculator","Ancient counting frame","Programmable concept","Polynomial computation",1],
+["What was the Pascaline?","Ancient counting frame","First mechanical calculator","Programmable concept","First microprocessor",1]
+];
+const $=id=>document.getElementById(id), L="ABCD", DURATION=20*60;
+let end, timer, done=false;
+
+$("exam").innerHTML=Q.map((q,i)=>`<div class="card q" id="q${i}"><h3>Q${i+1}. ${q[0]}</h3>${
+  [0,1,2,3].map(j=>`<label><input type="radio" name="a${i}" value="${j}"> ${L[j]}) ${q[j+1]}</label>`).join("")
+}</div>`).join("");
+
+const answered=()=>$("exam").querySelectorAll("input:checked").length;
+const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+const progress=()=>$("count").textContent="اتحل "+answered()+" من "+Q.length;
+
+function tick(){
+  const left=Math.max(0,Math.round((end-Date.now())/1000));
+  $("time").textContent=fmt(left);
+  $("bar").classList.toggle("low",left<=120);
+  if(!left) finish(true);
+}
+$("go").onclick=()=>{
+  if(!$("name").value.trim()){ $("name").focus(); $("name").placeholder="لازم تكتب اسمك الأول"; return; }
+  $("start").classList.add("hide");
+  ["bar","exam","send"].forEach(id=>$(id).classList.remove("hide"));
+  end=Date.now()+DURATION*1000; progress(); tick(); timer=setInterval(tick,500);
+};
+$("exam").onchange=progress;
+$("send").onclick=()=>{
+  const rest=Q.length-answered();
+  if(rest && !confirm("لسه فاضل "+rest+" سؤال من غير إجابة. تسلم برضه؟")) return;
+  finish(false);
+};
+
+function finish(timeUp){
+  if(done) return; done=true; clearInterval(timer);
+  let score=0;
+  Q.forEach((q,i)=>{
+    const inputs=$("q"+i).querySelectorAll("input"), right=q[5];
+    let pick=-1;
+    inputs.forEach((el,j)=>{ if(el.checked) pick=j; el.disabled=true; });
+    inputs[right].parentElement.classList.add("right");
+    const good=pick===right; if(good) score++;
+    else if(pick>-1) inputs[pick].parentElement.classList.add("wrong");
+    const msg=good?"✔ إجابة صحيحة":(pick<0?"✘ لم تجب":"✘ إجابة خاطئة")+" — الصح: "+L[right];
+    $("q"+i).insertAdjacentHTML("beforeend",`<div class="note ${good?"ok":"no"}">${msg}</div>`);
+  });
+  const pct=Math.round(score/Q.length*100);
+  const [grade,word]= pct>=90?["ممتاز 🏆","عاش يا بطل! مستواك عالي جدًا، كمل كده."]
+    :pct>=80?["جيد جدًا 🌟","شغل حلو أوي، فاضلك حاجات بسيطة وتقفل."]
+    :pct>=65?["جيد 👍","كويس، راجع الأسئلة اللي غلطت فيها وهتعلى بسرعة."]
+    :pct>=50?["مقبول 🙂","عديت، بس محتاج مراجعة تانية عشان تطمن."]
+    :["محتاج مذاكرة 💪","متزعلش، راجع المنهج وجرب تاني وهتفرق معاك."];
+  const r=$("result");
+  r.innerHTML=`${timeUp?'<p class="no">انتهى الوقت ⏰</p>':""}<h1></h1><div class="score" dir="ltr">${score} / ${Q.length}</div>
+  <p>النسبة: ${pct}% • الوقت المستغرق: <span dir="ltr">${fmt(Math.min(DURATION,DURATION-Math.round((end-Date.now())/1000)))}</span></p>
+  <h2>التقدير: ${grade}</h2><p>${word}</p><p>التصحيح تحت 👇</p>`;
+  r.querySelector("h1").textContent="نتيجة "+$("name").value.trim();
+  r.classList.remove("hide"); $("again").classList.remove("hide");
+  ["bar","send"].forEach(id=>$(id).classList.add("hide"));
+  scrollTo(0,0);
+}
+$("again").onclick=()=>location.reload();
+</script>
+</body>
+</html>
