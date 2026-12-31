@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MA101 Mathematics 1 Exam</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f8;color:#172033;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+.wrap{max-width:760px;margin:auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 10px #0001}
+h1{margin:0 0 6px;font-size:1.5rem;color:#163d7a}
+button{font:inherit;background:#1d4f9e;color:#fff;border:0;border-radius:10px;padding:11px 26px;cursor:pointer}
+#bar{position:sticky;top:0;background:#163d7a;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;font-weight:700;z-index:5}
+#bar.low{background:#b42318}
+.topic{font-size:.8rem;color:#667}
+.q{font-weight:600;font-size:1.08rem;margin-bottom:10px}
+label{display:flex;gap:10px;align-items:center;border:2px solid #dde3ee;border-radius:10px;padding:8px 12px;margin:7px 0;cursor:pointer;min-height:48px}
+label:has(input:checked){border-color:#1d4f9e;background:#eaf1fd}
+label.right{border-color:#16803c;background:#e7f6ec}
+label.wrong{border-color:#b42318;background:#fdecea}
+.f{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.3;margin:0 3px}
+.f>span:first-child{border-bottom:1.5px solid;padding:0 4px}
+.r{border-top:1.5px solid;padding:0 2px}
+.ex{margin-top:10px;background:#f4f6fa;border-radius:10px;padding:10px 12px}
+#result{text-align:center}
+#score{font-size:2.6rem;font-weight:800;color:#163d7a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="bar" hidden><span id="count"></span><span id="time">30:00</span></div>
+<div class="wrap">
+  <div class="card" id="start">
+    <h1>Mathematics 1 (MA101) Exam</h1>
+    <p>25 multiple-choice questions · 30 minutes · No calculator.<br>Corrections appear after you submit. The exam is submitted automatically when time ends.</p>
+    <p dir="rtl" lang="ar"><label for="name" style="border:0;padding:0;margin:0">اكتب اسمك الثلاثي:</label><input id="name" autocomplete="name" maxlength="60" style="width:100%;font:inherit;padding:10px;border:2px solid #dde3ee;border-radius:10px"></p>
+    <button id="go">Start Exam</button>
+  </div>
+  <div class="card" id="result" hidden></div>
+  <form id="exam" hidden></form>
+  <div style="text-align:center">
+    <button id="submit" hidden>Submit Exam</button>
+    <button id="again" hidden>Try Again</button>
+  </div>
+</div>
+<script>
+// Paste your Google Apps Script web app link between the quotes to receive the grades
+const RESULTS_URL="";
+let student="";
+const F=(a,b)=>`<span class="f"><span>${a}</span><span>${b}</span></span>`;
+const S=a=>`√<span class="r">${a}</span>`;
+const L=a=>`lim<sub>x→${a}</sub> `;
+// [topic, question, [a,b,c,d], correct indexes, explanation]
+const Q=[
+["Functions",`The domain of f(x) = ${S("x − 2")} is`,["(−∞, 2]","[2, ∞)","(2, ∞)","(−∞, 2)"],[1],"We need x − 2 ≥ 0, so x ≥ 2."],
+["Functions","The range of f(x) = 1 − x² is",["[1, ∞)","(−∞, 2]","(−∞, 1]","ℝ"],[2],"x² ≥ 0, so 1 − x² ≤ 1."],
+["Functions",`The domain of f(x) = ${F("1","x² + x")} is`,["ℝ − {0, −1}","ℝ − {0, 1}","ℝ","ℝ − {0}"],[0],"x(x + 1) = 0 at x = 0 and x = −1."],
+["Even and odd","f(x) = x⁴ − 2x² + 1 is",["Odd","Even","Neither even nor odd","Both even and odd"],[1],"f(−x) = f(x)."],
+["One-to-one","Which function is NOT one-to-one on ℝ?",["x³","2x + 1","x² + 1","eˣ"],[2],"f(1) = f(−1) = 2."],
+["Limits",`${L(2)}${F("x² − 4","x − 2")} =`,["2","4","0","Does not exist"],[1],"Simplify to x + 2, which tends to 4."],
+["Limits",`${L(0)}${F("sin 5x","x")} =`,["1",F("1","5"),"0","5"],[3],"lim sin(ax)/x = a."],
+["Limits at infinity",`${L("∞")}${F("3x − x²","4x² + 1")} =`,["−"+F("1","4"),F("3","4"),F("1","4"),"−∞"],[0],"Ratio of the x² coefficients: −1/4."],
+["Continuity",`f(x) = ${F("x² − 9","x − 3")} for x ≠ 3, and f(3) = C. f is continuous at 3 when C =`,["3","−6","6","0"],[2],"C equals the limit of x + 3 at 3, which is 6."],
+["Limits",`${L(0)}${F(S("x² + 9")+" − 3","x²")} =`,["0",F("1","6"),"6",F("1","3")],[1],"Multiply by the conjugate: 1/(√(x²+9) + 3) → 1/6."],
+["Differentiation",`${F("d","dx")} ln(cos x) =`,["cot x","tan x","−cot x","−tan x"],[3],"(−sin x)/cos x = −tan x."],
+["Differentiation","If y = x² e²ˣ, then dy/dx =",["2x e²ˣ (x + 1)","2e²ˣ (x + 1)","x e²ˣ (x + 2)","4x e²ˣ"],[0],"Product rule: 2x e²ˣ + 2x² e²ˣ."],
+["Implicit differentiation","If x² + y² = 4, then dy/dx =",[F("x","y"),"−"+F("y","x"),"−"+F("x","y"),F("y","x")],[2],"2x + 2y y′ = 0."],
+["Higher derivatives","The n-th derivative of y = e²ˣ is",["2e²ˣ","2ⁿ e²ˣ","2ⁿ⁻¹ e²ˣ","e²ⁿˣ"],[1],"Each differentiation multiplies by 2."],
+["Applications","f(x) = x³ − 3x² + 1 has a local maximum at",["x = 0","x = 1","x = 2","x = −2"],[0],"f′ = 3x(x − 2) and f″(0) = −6 < 0."],
+["L'Hôpital's rule",`${L(0)}${F("cos x − 1","x²")} =`,[F("1","2"),"0","1","−"+F("1","2")],[3],"Apply the rule twice: −cos x / 2 → −1/2."],
+["Maclaurin series","The series Σ xⁿ / n! (n from 0 to ∞) represents",["sin x","eˣ","cos x",F("1","1 − x")],[1],"This is the Maclaurin series of eˣ."],
+["Substitution",`∫ x ${S("x² + 1")} dx =`,[F("(x²+1)<sup>3/2</sup>","2")+" + c",F("2(x²+1)<sup>3/2</sup>","3")+" + c",F("(x²+1)<sup>3/2</sup>","3")+" + c",F("(x²+1)<sup>1/2</sup>","3")+" + c"],[2],"Let u = x² + 1, so x dx = du/2."],
+["Substitution",`∫ ${F("e<sup>√x</sup>",S("x"))} dx =`,["2e<sup>√x</sup> + c","e<sup>√x</sup> + c",F("1","2")+" e<sup>√x</sup> + c","2eˣ + c"],[0],"Let u = √x, so dx/√x = 2 du."],
+["Integration by parts","∫ ln x dx =",["x ln x + x + c",F("1","x")+" + c","x ln x + c","x ln x − x + c"],[3],"u = ln x, dv = dx."],
+["Integration by parts","∫ eˣ cos x dx =",["eˣ sin x − ∫ eˣ sin x dx","eˣ cos x − ∫ eˣ cos x dx","eˣ sin x + ∫ eˣ cos x dx","eˣ cos x + ∫ eˣ sin x dx"],[3,0],"(d) is correct with u = cos x. (a) is also correct with u = eˣ, so both are accepted."],
+["Trigonometric substitution",`For ∫ ${F("dx",S("4 − x²"))}, the suitable substitution is`,["x = 2 tan y","x = 2 sec y","x = 2 sin y","x = 4 sin y"],[2],"For √(a² − x²) use x = a sin y."],
+["Definite integral","∫<sub>0</sub><sup>1</sup> x eˣ dx =",["e","1","e − 1","0"],[1],"[eˣ(x − 1)] from 0 to 1 = 0 − (−1) = 1."],
+["Improper integral",`∫<sub>1</sub><sup>∞</sup> ${F("dx","x²")} =`,["Diverges","2",F("1","2"),"1"],[3],"[−1/x] from 1 to ∞ = 1."],
+["Trigonometric integrals","∫ tan² x dx =",["tan x − x + c","tan x + x + c","−tan x − x + c","sec x − x + c"],[0],"tan² x = sec² x − 1."]
+];
+const $=id=>document.getElementById(id), K="abcd";
+let end, timer, done=false;
+$("exam").innerHTML=Q.map((q,i)=>`<div class="card"><div class="topic">${q[0]}</div><div class="q">${i+1}. ${q[1]}</div>${q[2].map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"><b>${K[j]})</b><span>${o}</span></label>`).join("")}<div class="ex" hidden></div></div>`).join("");
+const answered=()=>$("exam").querySelectorAll("input:checked").length;
+const count=()=>$("count").textContent=`Answered ${answered()} / ${Q.length}`;
+$("exam").onchange=count;
+$("go").onclick=()=>{
+  student=$("name").value.trim().replace(/\s+/g," ");
+  if(student.split(" ").length<3){alert("من فضلك اكتب اسمك الثلاثي");$("name").focus();return;}
+  $("start").hidden=true;
+  $("exam").hidden=$("bar").hidden=$("submit").hidden=false;
+  end=Date.now()+30*60*1000; count(); tick(); timer=setInterval(tick,500);
+};
+function tick(){
+  const s=Math.max(0,Math.ceil((end-Date.now())/1000));
+  $("time").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
+  $("bar").classList.toggle("low",s<=300);
+  if(!s) finish();
+}
+$("submit").onclick=()=>{
+  const left=Q.length-answered();
+  if(!left||confirm(`You have ${left} unanswered question(s). Submit anyway?`)) finish();
+};
+function finish(){
+  if(done) return; done=true; clearInterval(timer);
+  let score=0;
+  document.querySelectorAll("#exam .card").forEach((card,i)=>{
+    const [, , opts, ok, why]=Q[i];
+    const labels=card.querySelectorAll("label"), pick=card.querySelector("input:checked");
+    const good=pick&&ok.includes(+pick.value);
+    if(good) score++;
+    ok.forEach(j=>labels[j].classList.add("right"));
+    if(pick&&!good) labels[+pick.value].classList.add("wrong");
+    card.querySelectorAll("input").forEach(x=>x.disabled=true);
+    const ex=card.querySelector(".ex"); ex.hidden=false;
+    ex.innerHTML=`<b>${good?"✅ Correct":pick?"❌ Wrong":"⚠️ Not answered"}</b> · Answer: ${ok.map(j=>K[j]).join(" or ")}<br>${why}`;
+  });
+  const p=score*100/Q.length;
+  const [grade,msg]=
+    p>=90?["ممتاز 🏆","أداء رائع! تعبك باين في النتيجة، حافظ على المستوى ده."]:
+    p>=80?["جيد جدًا 🌟","شغل جميل! راجع الأخطاء القليلة وهتوصل للامتياز."]:
+    p>=65?["جيد 👍","مستوى كويس، ومع شوية تدريب على الأسئلة اللي غلطت فيها هتفرق جدًا."]:
+    p>=50?["مقبول 💪","بداية كويسة. راجع الشرح تحت وحل الامتحان تاني، وهتلاحظ الفرق."]:
+    ["محتاج مراجعة 📚","ولا يهمك، الغلط جزء من التعلم. ذاكر جزء جزء وجرّب تاني، وإنت قدها."];
+  $("result").innerHTML=`<div id="score">${score} / ${Q.length}</div><div>${Math.round(p)}%</div><div dir="rtl" lang="ar"><h2>التقدير: ${grade}</h2><p>${msg}</p></div>`;
+  const safe=student.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+  $("result").insertAdjacentHTML("afterbegin",`<h2 dir="auto">${safe}</h2>`);
+  if(RESULTS_URL){
+    const note=document.createElement("p"); note.dir="rtl"; $("result").append(note);
+    note.textContent="جاري إرسال النتيجة...";
+    fetch(RESULTS_URL,{method:"POST",mode:"no-cors",body:new URLSearchParams({name:student,score,total:Q.length})})
+      .then(()=>note.textContent="تم إرسال النتيجة.")
+      .catch(()=>note.textContent="لم يتم الإرسال، خد سكرين شوت للنتيجة وابعتها.");
+  }
+  $("result").hidden=$("again").hidden=false;
+  $("submit").hidden=$("bar").hidden=true;
+  scrollTo(0,0);
+}
+$("again").onclick=()=>location.reload();
+</script>
+</body>
+</html>
